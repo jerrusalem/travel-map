@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>襄阳城区</title>
+<style>
+:root{--paper:#f3ebe0;--ink:#2b2420;--red:#b8322a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--paper);font-family:"Noto Serif SC","Songti SC","SimSun","STSong",serif;color:var(--ink);-webkit-tap-highlight-color:transparent}
+#map{position:fixed;inset:0;touch-action:none;cursor:grab;overflow:hidden;background:var(--paper)}
+#map.drag{cursor:grabbing}
+.layer{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.layer img{position:absolute;user-select:none;-webkit-user-drag:none;pointer-events:none;opacity:0;transition:opacity .25s}
+.layer img.on{opacity:1}
+#ov{position:absolute;inset:0;pointer-events:none}
+.lb{position:absolute;left:0;top:0;white-space:nowrap;font-size:13px;font-weight:600;color:#3a302a;text-shadow:0 0 3px var(--paper),0 0 3px var(--paper),0 0 6px var(--paper);transform-origin:50% 100%}
+.lb.big{font-size:19px;letter-spacing:.12em;color:#4a3d34}
+.lb.w{color:#2f5f74;font-style:italic}
+.pin{position:absolute;left:0;top:0;width:24px;height:31px;margin:-31px 0 0 -12px;padding:0;border:0;background:none;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.35))}
+.pin svg{width:100%;height:100%;display:block}
+#card{position:absolute;left:0;top:0;max-width:min(300px,80vw);background:#fbf6ec;border:1px solid #c9b99f;border-radius:6px;padding:12px 30px 12px 14px;box-shadow:0 4px 14px rgba(40,30,20,.25);transform:translate(-50%,calc(-100% - 40px));pointer-events:auto;font-size:14px;line-height:1.6}
+#card h3{margin:0 0 4px;font-size:16px}
+#card p{margin:0}
+#card .x{position:absolute;right:6px;top:4px;border:0;background:none;font-size:18px;cursor:pointer;color:#7a6a5a}
+#ui{position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));display:flex;gap:8px;align-items:center;background:rgba(251,246,236,.94);border:1px solid #d6c8b0;border-radius:8px;padding:6px 8px 6px 14px;box-shadow:0 2px 8px rgba(40,30,20,.12)}
+#ui h1{margin:0 6px 0 0;font-size:18px;letter-spacing:.1em}
+#ui button{font:inherit;font-size:13px;border:1px solid #cdbda3;background:#fff9ef;border-radius:5px;padding:5px 10px;cursor:pointer;color:var(--ink)}
+#ui button[aria-pressed=true]{background:#3a302a;color:#fbf6ec;border-color:#3a302a}
+#seal{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(30px,calc(env(safe-area-inset-bottom) + 24px));writing-mode:vertical-rl;background:var(--red);color:#f7e9d6;font-size:20px;padding:8px 5px;border-radius:3px;letter-spacing:.15em;box-shadow:inset 0 0 0 2px #f7e9d6,inset 0 0 0 3px var(--red);pointer-events:none}
+#att{position:fixed;line-height:1.35;left:0;right:0;bottom:0;padding:3px 10px calc(3px + env(safe-area-inset-bottom));font-size:10.5px;color:#6b5d50;background:rgba(243,235,224,.8);text-align:center;font-family:system-ui,sans-serif}
+#att a{color:inherit}
+#load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:15px;color:#6b5d50;pointer-events:none}
+body.night{--paper:#181c2d}
+body.night .lb{color:#f3e7c9;text-shadow:0 0 3px #151a2b,0 0 3px #151a2b,0 0 7px #151a2b}
+body.night .lb.w{color:#9fc6d6}
+body.night #att{background:rgba(21,26,43,.8);color:#a9a2b8}
+@media (max-width:600px){#att{font-size:9px}#ui h1{font-size:16px}#ui button{padding:5px 8px}}
+</style>
+</head>
+<body>
+<div id="map"><div class="layer" id="L0"></div><div class="layer" id="L1"></div><div id="ov"></div></div>
+<div id="ui"><h1>襄阳城区</h1><button id="bDay" aria-pressed="true">白天</button><button id="bNight" aria-pressed="false">夜晚</button><button id="bLab" aria-pressed="true">地名</button><button id="bHome" aria-label="回到全图">全图</button></div>
+<div id="seal">襄阳</div>
+<div id="load">正在铺开画纸…</div>
+<div id="att">地图数据 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 贡献者 · 地形 AWS Terrain Tiles · 植被 ESA WorldCover / Meta CHM · 楼高 3D-GloBFP · 手绘风格渲染</div>
+<script>
+(()=>{
+const META={"sc":0.85,"tile":1024,"zmax":5,"W":26112,"H":16538,"rng":[[1,1],[2,2],[4,3],[7,5],[13,9],[26,17]],"have":{"day":[[0],[0,1,2],[0,1,2,3,4,5,6,7,9],[0,1,2,3,4,5,7,8,9,10,11,12,13,14,15,16,17,18,19,20,22,23,24,25,26,30],[4,5,6,7,8,9,14,15,16,17,18,19,20,21,22,23,26,27,28,29,30,31,32,33,34,35,36,37,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,66,67,68,69,70,71,72,73,74,75,76,77,80,81,82,83,84,85,86,87,88,94,95,96,97,98,99,108,109],[10,11,12,13,14,15,16,17,34,35,36,37,38,39,40,41,42,43,44,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,156,157,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,224,225,226,227,228,229,230,231,232,233,235,236,237,238,239,240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,289,290,291,292,293,294,295,296,297,298,299,300,301,302,303,304,305,306,307,308,309,310,317,318,319,320,321,322,323,324,325,326,327,328,329,330,331,332,343,344,345,346,347,348,349,350,351,352,353,354,355,370,371,372,373,374,375,376,377,378,379,380,397,398,399,400,401,402,403,424,425,426,427]],"night":[[0],[0,1,2],[0,1,2,3,4,5,6,7,9],[0,1,2,3,4,5,7,8,9,10,11,12,13,14,15,16,17,18,19,20,22,23,24,25,26,30],[4,5,6,7,8,9,14,15,16,17,18,19,20,21,22,23,26,27,28,29,30,31,32,33,34,35,36,37,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,66,67,68,69,70,71,72,73,74,75,76,77,80,81,82,83,84,85,86,87,88,94,95,96,97,98,99,108,109],[10,11,12,13,14,15,16,17,34,35,36,37,38,39,40,41,42,43,44,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,156,157,158,159,160,161,162,163,164,165,166,167,168,169,170,171,172,173,174,175,176,177,178,179,182,183,184,185,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,224,225,226,227,228,229,230,231,232,233,235,236,237,238,239,240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,289,290,291,292,293,294,295,296,297,298,299,300,301,302,303,304,305,306,307,308,309,310,317,318,319,320,321,322,323,324,325,326,327,328,329,330,331,332,343,344,345,346,347,348,349,350,351,352,353,354,355,370,371,372,373,374,375,376,377,378,379,380,397,398,399,400,401,402,403,424,425,426,427]]},"bg":{"day":"#f3ebe0","night":"#181c2d"},"labs":[{"n":"襄阳市","k":2,"w":0,"x":10916.5,"y":11998.9,"pl":0},{"n":"襄城区","k":2,"w":0,"x":11600.0,"y":11693.1,"pl":0},{"n":"樊城区","k":2,"w":0,"x":10143.3,"y":10090.1,"pl":0},{"n":"襄州区","k":2,"w":0,"x":12966.7,"y":6384.4,"pl":0},{"n":"东津镇","k":2,"w":0,"x":17012.8,"y":8654.7,"pl":0},{"n":"米庄镇","k":2,"w":0,"x":7790.2,"y":4876.0,"pl":0},{"n":"团山镇","k":2,"w":0,"x":7807.0,"y":7528.8,"pl":0},{"n":"张湾街道","k":2,"w":0,"x":12157.9,"y":6961.3,"pl":0},{"n":"刘集街道","k":2,"w":0,"x":14576.0,"y":3794.3,"pl":0},{"n":"王寨街道","k":2,"w":0,"x":9140.1,"y":9907.5,"pl":0},{"n":"汉江街道","k":2,"w":0,"x":10804.2,"y":10589.3,"pl":0},{"n":"隆中街道","k":2,"w":0,"x":9419.0,"y":12863.6,"pl":0},{"n":"庞公街道","k":2,"w":0,"x":13454.4,"y":11195.2,"pl":0},{"n":"古城街道","k":2,"w":0,"x":11861.2,"y":10941.6,"pl":0},{"n":"柿铺街道","k":2,"w":0,"x":6080.3,"y":10900.1,"pl":0},{"n":"鱼梁洲中央生态区","k":2,"w":0,"x":13824.1,"y":8471.4,"pl":1},{"n":"庞公新区","k":2,"w":0,"x":14044.2,"y":10433.2,"pl":0},{"n":"东津新区","k":2,"w":0,"x":14506.8,"y":6864.2,"pl":0},{"n":"襄阳高新技术产业开发区","k":2,"w":0,"x":10492.8,"y":5806.1,"pl":0},{"n":"东津新镇","k":2,"w":0,"x":19683.4,"y":7743.9,"pl":0},{"n":"屏襄门街道","k":2,"w":0,"x":11980.2,"y":9706.6,"pl":0},{"n":"紫贞街道","k":2,"w":0,"x":9442.3,"y":9266.1,"pl":0},{"n":"中原街道","k":2,"w":0,"x":10143.9,"y":8539.0,"pl":0},{"n":"清河口街道","k":2,"w":0,"x":11354.2,"y":8665.3,"pl":0},{"n":"鱼梁洲管委会","k":2,"w":0,"x":13410.9,"y":8884.6,"pl":0},{"n":"肖湾街道","k":2,"w":0,"x":14117.8,"y":5539.7,"pl":0},{"n":"六两河街道","k":2,"w":0,"x":15910.8,"y":5642.0,"pl":0},{"n":"金华街道","k":2,"w":0,"x":10501.2,"y":7866.8,"pl":0},{"n":"襄阳古城","k":1,"w":0,"x":12552.9,"y":10887.1,"pl":0},{"n":"解放襄阳西门突破口遗址","k":1,"w":0,"x":12271.7,"y":11165.7,"pl":1},{"n":"东门","k":1,"w":0,"x":15624.6,"y":11461.6,"pl":0},{"n":"濠水","k":1,"w":0,"x":12905.4,"y":10767.3,"pl":0},{"n":"襄阳古城墙","k":1,"w":0,"x":11932.1,"y":10756.7,"pl":0},{"n":"仲宣楼","k":1,"w":0,"x":13288.2,"y":10833.2,"pl":1},{"n":"昭明台","k":1,"w":0,"x":12294.6,"y":10898.2,"pl":1},{"n":"寝殿","k":1,"w":0,"x":15497.9,"y":11376.6,"pl":1},{"n":"襄阳市革命烈士纪念馆","k":1,"w":0,"x":12920.9,"y":11525.4,"pl":0},{"n":"襄王府","k":1,"w":0,"x":12878.5,"y":10936.9,"pl":0},{"n":"襄阳谯楼","k":1,"w":0,"x":12787.4,"y":11062.8,"pl":1},{"n":"萧楚女烈士纪念堂","k":1,"w":0,"x":12178.9,"y":11062.5,"pl":0},{"n":"襄阳东站","k":1,"w":0,"x":21494.0,"y":7680.2,"pl":1},{"n":"刘集机场","k":1,"w":0,"x":15534.1,"y":1721.5,"pl":1}],"pins":[{"n":"昭明台","t":"纪念南朝梁昭明太子萧统的高台楼阁，立于古城中轴线上，是襄阳古城的地标。台上楼阁今为襄阳博物馆的一部分，北接北街，南望古城。","x":12294.6,"y":10897.0},{"n":"北街","t":"从昭明台向北通往临汉门的步行街，两侧是仿明清风格的街铺，是古城里最热闹的一条街。","x":12047.3,"y":10825.8},{"n":"临汉门","t":"襄阳古城的北门，正对汉江，城楼为明代形制。从这里出城就是汉江码头。","x":11849.1,"y":10772.2},{"n":"襄阳古城墙","t":"襄阳城墙始建于汉代，现存城墙多为明代修筑。城外环绕着极宽的护城河，号称“华夏第一城池”。","x":11994.2,"y":11040.0},{"n":"仲宣楼","t":"位于古城东南角城墙上，纪念东汉末年文学家王粲（字仲宣）。他寓居襄阳时写下名篇《登楼赋》。","x":13288.2,"y":10832.0},{"n":"绿影壁","t":"明代襄王府门前的照壁，用绿色石料雕成，壁面浮雕龙纹，是襄王府留存至今最有名的遗物。","x":12846.8,"y":11044.8},{"n":"县学宫大成殿","t":"古代襄阳县学中祭祀孔子的主殿，是古城内保存下来的传统官式建筑。","x":12263.8,"y":10961.0},{"n":"西门突破口遗址","t":"1948 年襄樊战役中，解放军在西城墙打开突破口攻入城内，这里保留了当年的遗址。","x":12271.7,"y":11164.5},{"n":"米公祠","t":"纪念北宋书画家米芾的祠堂，米芾是襄阳人。祠内保存有大量米芾书法碑刻，位于汉江北岸。","x":11366.2,"y":10543.2},{"n":"唐城","t":"为拍摄电影《妖猫传》修建的大型仿唐建筑群，殿宇、城门和街市都按唐代长安的风格营造。","x":15497.9,"y":11375.4},{"n":"习家池","t":"东汉襄阳侯习郁修建的私家园林，被认为是中国现存最早的园林之一，位于岘山南麓。","x":14779.8,"y":12152.0},{"n":"鱼梁洲","t":"汉江中的大江心洲，夹在襄城、樊城和东津之间，现在规划为城市中央生态公园。","x":13824.1,"y":8462.8},{"n":"襄阳东站","t":"郑渝高铁和汉十高铁在这里交会，2019 年启用，位于东津新区，到古城车程约 20 分钟。","x":21494.0,"y":7677.8},{"n":"刘集机场","t":"襄阳的民用机场，位于城区东北，跑道约 2400 米，有飞往上海、广州、昆明等城市的航班。","x":15534.1,"y":1716.6}],"init":{"x":12294.6,"y":10933.2,"s":0.95}};
+const T=META.tile,ZM=META.zmax,FW=META.W,FH=META.H;
+const map=document.getElementById('map'),ov=document.getElementById('ov'),Ls=[document.getElementById('L0'),document.getElementById('L1')];
+let set='day',s=META.init.s,ox=0,oy=0,vw=innerWidth,vh=innerHeight,raf=0;
+const center=(x,y,sc)=>{s=sc;ox=vw/2-x*s;oy=vh/2-y*s;};
+const fitS=()=>Math.min(vw/FW,vh/FH)*1.05;
+const minS=()=>fitS()*0.8,maxS=2.2;
+const clamp=()=>{s=Math.max(minS(),Math.min(maxS,s));const w=FW*s,h=FH*s,m=.35;
+ ox=w<vw?(vw-w)/2:Math.min(vw*m,Math.max(vw*(1-m)-w,ox));oy=h<vh?(vh-h)/2:Math.min(vh*m,Math.max(vh*(1-m)-h,oy));};
+const cache=new Map();let lastZ=-1;
+function tileImg(z,x,y){const k=set+'/'+z+'/'+x+'_'+y;let im=cache.get(k);if(im)return im;
+ im=new Image();im.decoding='async';im.alt='';im.onload=()=>{im.classList.add('on');document.getElementById('load').style.display='none';};im.onerror=()=>{im.dataset.bad=1;};
+ im.src='tiles/'+k+'.webp';im.style.left=x*T+'px';im.style.top=y*T+'px';im.style.width=im.style.height=(T+1)+'px';im.dataset.k=k;cache.set(k,im);
+ if(cache.size>500){for(const[kk,ii]of cache){if(!ii.isConnected){cache.delete(kk);if(cache.size<=350)break;}}}
+ return im;}
+function has(z,x,y){const r=META.rng[z];return r&&META.have[set]&&x>=0&&y>=0&&x<r[0]&&y<r[1]&&META.have[set][z].has(x+y*r[0]);}
+function drawLayer(L,z){const f=2**(ZM-z),sc=s*f;L.style.transform=`translate(${ox}px,${oy}px) scale(${sc})`;
+ const x0=Math.floor(-ox/sc/T),y0=Math.floor(-oy/sc/T),x1=Math.floor((vw-ox)/sc/T),y1=Math.floor((vh-oy)/sc/T),want=new Set();
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){if(!has(z,x,y))continue;const im=tileImg(z,x,y);want.add(im);if(im.parentNode!==L)L.appendChild(im);}
+ for(const c of[...L.children])if(!want.has(c))c.remove();}
+function draw(){raf=0;clamp();
+ let z=ZM+Math.ceil(Math.log2(s)-.25);z=Math.max(0,Math.min(ZM,z));
+ drawLayer(Ls[0],Math.max(0,z-2));drawLayer(Ls[1],z);
+ for(const l of labs){const show=LAB&&(l.k===2?s<.42:s>=.3);l.d.style.display=show?'':'none';if(show)l.d.style.transform=`translate(${ox+l.x*s}px,${oy+l.y*s}px) `+(l.d.classList.contains('pl')?'translate(13px,-150%)':'translate(-50%,-100%)');}
+ for(const p of pins){p.d.style.transform=`translate(${ox+p.x*s}px,${oy+p.y*s}px)`;}
+ if(open){card.style.left=ox+open.x*s+'px';card.style.top=oy+open.y*s+'px';}}
+const req=()=>{if(!raf)raf=requestAnimationFrame(draw);};
+// overlays
+let LAB=true,open=null;
+const PN=new Set(META.pins.map(p=>p.n));const labs=META.labs.map(l=>{const d=document.createElement('div');d.className='lb'+(l.k===2?' big':'')+(l.w?' w':'')+(l.pl?' pl':'');d.textContent=l.n;ov.appendChild(d);return{...l,d};});
+const PIN='<svg viewBox="0 0 26 34" aria-hidden="true"><path d="M13 33C13 33 2 19.5 2 12.5A11 11 0 0 1 24 12.5C24 19.5 13 33 13 33Z" fill="#b8322a" stroke="#5a1712" stroke-width="1.4"/><circle cx="13" cy="12.5" r="4.2" fill="#f6ecd8"/></svg>';
+const card=document.createElement('div');card.id='card';card.hidden=true;card.innerHTML='<button class="x" aria-label="关闭">×</button><h3></h3><p></p>';ov.appendChild(card);
+card.querySelector('.x').onclick=e=>{e.stopPropagation();card.hidden=true;open=null;};
+card.addEventListener('pointerdown',e=>e.stopPropagation());
+const pins=META.pins.map(p=>{const d=document.createElement('button');d.className='pin';d.type='button';d.innerHTML=PIN;d.title=p.n;d.setAttribute('aria-label',p.n);ov.appendChild(d);
+ const o={...p,d};d.addEventListener('pointerdown',e=>e.stopPropagation());d.onclick=e=>{e.stopPropagation();open=o;card.querySelector('h3').textContent=p.n;card.querySelector('p').textContent=p.t;card.hidden=false;req();};return o;});
+// gestures
+const pts=new Map();let g=null,lastTap=0;
+const zoomAt=(px,py,f)=>{const ns=Math.max(minS(),Math.min(maxS,s*f));f=ns/s;ox=px-(px-ox)*f;oy=py-(py-oy)*f;s=ns;req();};
+map.addEventListener('pointerdown',e=>{map.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});map.classList.add('drag');
+ if(pts.size===1){const now=performance.now();if(now-lastTap<300){animZoom(e.clientX,e.clientY,2);lastTap=0;}else lastTap=now;}
+ g=null;});
+map.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const prev=[...pts.values()].map(p=>({...p}));pts.set(e.pointerId,{x:e.clientX,y:e.clientY});const cur=[...pts.values()];
+ if(cur.length===1){ox+=cur[0].x-prev[0].x;oy+=cur[0].y-prev[0].y;lastTap=Math.abs(cur[0].x-prev[0].x)+Math.abs(cur[0].y-prev[0].y)>3?0:lastTap;req();}
+ else if(cur.length>=2){const c0={x:(prev[0].x+prev[1].x)/2,y:(prev[0].y+prev[1].y)/2},c1={x:(cur[0].x+cur[1].x)/2,y:(cur[0].y+cur[1].y)/2};
+  const d0=Math.hypot(prev[0].x-prev[1].x,prev[0].y-prev[1].y),d1=Math.hypot(cur[0].x-cur[1].x,cur[0].y-cur[1].y);ox+=c1.x-c0.x;oy+=c1.y-c0.y;if(d0>0)zoomAt(c1.x,c1.y,d1/d0);req();}});
+const up=e=>{pts.delete(e.pointerId);if(!pts.size)map.classList.remove('drag');};
+map.addEventListener('pointerup',up);map.addEventListener('pointercancel',up);
+map.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*(e.deltaMode?0.05:0.0016)));},{passive:false});
+let za=null;function animZoom(px,py,f){const s0=s,s1=Math.max(minS(),Math.min(maxS,s*f)),t0=performance.now();cancelAnimationFrame(za);
+ const st=t=>{const k=Math.min(1,(t-t0)/260),e=1-(1-k)**3,ns=s0+(s1-s0)*e;zoomAt(px,py,ns/s);if(k<1)za=requestAnimationFrame(st);};za=requestAnimationFrame(st);}
+map.addEventListener('click',()=>{if(open){card.hidden=true;open=null;}});
+addEventListener('keydown',e=>{if(e.key==='+'||e.key==='=')animZoom(vw/2,vh/2,1.6);if(e.key==='-')animZoom(vw/2,vh/2,1/1.6);});
+addEventListener('resize',()=>{const cx=(vw/2-ox)/s,cy=(vh/2-oy)/s;vw=innerWidth;vh=innerHeight;center(cx,cy,s);req();});
+// buttons
+const setSet=n=>{if(n===set)return;set=n;document.body.classList.toggle('night',n==='night');document.getElementById('bDay').setAttribute('aria-pressed',n==='day');document.getElementById('bNight').setAttribute('aria-pressed',n==='night');for(const L of Ls)L.textContent='';req();};
+document.getElementById('bDay').onclick=()=>setSet('day');document.getElementById('bNight').onclick=()=>setSet('night');
+document.getElementById('bLab').onclick=e=>{LAB=!LAB;e.currentTarget.setAttribute('aria-pressed',LAB);req();};
+document.getElementById('bHome').onclick=()=>{center(FW/2,FH/2,fitS());req();};
+for(const k of['day','night'])if(META.have[k])META.have[k]=META.have[k].map(a=>new Set(a));if(!META.have.night)document.getElementById('bNight').hidden=true;
+center(META.init.x,META.init.y,Math.min(META.init.s,vw<700?0.65:META.init.s));draw();
+})();
+</script>
+</body>
+</html>
