@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>山河行迹 · 中国旅行地图</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- 字体异步加载：国内连不上 Google Fonts 时不会卡住页面，直接用系统楷体 -->
+<link id="fontcss" href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap" rel="stylesheet" media="print">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="stage">
+  <svg id="map" aria-label="中国地级市旅行地图"></svg>
+  <svg id="inset" aria-label="南海诸岛"></svg>
+  <svg id="compass" viewBox="-30 -30 60 60" aria-hidden="true">
+    <circle r="17" fill="none" stroke="#6b5640" stroke-width=".8" stroke-dasharray="2 2"/>
+    <path d="M0 -26 L5 0 L0 4 L-5 0Z" fill="#b8492f" opacity=".85"/>
+    <path d="M0 26 L5 0 L0 -4 L-5 0Z" fill="#6b5640" opacity=".55"/>
+    <path d="M-22 0 L0 3 L22 0 L0 -3Z" fill="#6b5640" opacity=".35"/>
+    <text y="-23" text-anchor="middle" class="cps">北</text>
+  </svg>
+</div>
+
+<div id="topbar">
+  <div class="searchwrap">
+    <input id="gsearch" type="search" placeholder="搜索景点、城市、区县…" autocomplete="off">
+    <ul id="gresults" hidden></ul>
+  </div>
+  <button id="btnRoute" class="tb">旅行路线</button>
+  <button id="btnExport" class="tb">导出图片</button>
+  <button id="btnMore" class="tb" aria-haspopup="true">数据</button>
+  <div id="moremenu" hidden>
+    <div id="spacebox"></div>
+    <p id="modeline" class="modeline"></p>
+    <button id="btnBackup">备份为 JSON</button>
+    <label class="filebtn">从 JSON 导入<input id="fileImport" type="file" accept=".json,application/json"></label>
+  </div>
+</div>
+
+<aside id="people">
+  <div class="ph"><h3>旅伴</h3><button id="btnManage" class="link">管理</button></div>
+  <div id="chips"></div>
+  <form id="addPerson" hidden>
+    <input id="pname" maxlength="12" placeholder="名字" required>
+    <div id="swatches"></div>
+    <button type="submit">添加</button>
+  </form>
+  <button id="btnAddPerson" class="addp">＋ 添加旅伴</button>
+</aside>
+
+<aside id="panel" hidden>
+  <button id="panelClose" class="x" aria-label="关闭">×</button>
+  <div id="panelBody"></div>
+</aside>
+
+<div id="tip" hidden></div>
+<div id="toast" hidden></div>
+
+<script src="lib/d3.min.js"></script>
+<script src="lib/topojson-client.min.js"></script>
+<script src="data/map.js"></script>
+<script src="data/spots.js"></script>
+<script src="data/terrain.js"></script>
+<script src="js/cloudbase-config.js"></script>
+<script src="js/firebase-config.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
